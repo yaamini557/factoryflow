@@ -1,0 +1,487 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII role and profile metadata for authenticated FactoryFlow team members.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["owner", "admin", "salesman", "production", "auditor"] },
+        "active": { "type": "boolean" },
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "active", "workspaceId", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email and contact info.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "EmployeeRecord": {
+      "title": "EmployeeRecord",
+      "description": "HR and operational employee directory record managed by Owner/Admin.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "employeeCode": { "type": "string", "maxLength": 30 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "department": { "type": "string", "maxLength": 80 },
+        "designation": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["owner", "admin", "salesman", "production", "auditor"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "employeeCode", "uid", "name", "email", "phone", "department", "designation", "role", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CustomerAccount": {
+      "title": "CustomerAccount",
+      "description": "Customer-portal registration profile linked to an authorized customer record.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "state": { "type": "string", "maxLength": 60 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "deliveryAddress": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "uid", "customerId", "name", "email", "phone", "state", "gstin", "deliveryAddress", "createdAt", "updatedAt"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "FactoryFlow organization GST, branding, and state configuration.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "companyName": { "type": "string", "maxLength": 150 },
+        "tagline": { "type": "string", "maxLength": 180 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "state": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 250 },
+        "contactEmail": { "type": "string", "maxLength": 150 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "invoicePrefix": { "type": "string", "maxLength": 20 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "companyName", "tagline", "gstin", "state", "address", "contactEmail", "contactPhone", "invoicePrefix", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Finished snack product SKU with pricing, GST rate, catalogue metadata, and current finished stock.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "sku": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "category": { "type": "string", "maxLength": 60 },
+        "packSize": { "type": "string", "maxLength": 30 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "hsnCode": { "type": "string", "maxLength": 20 },
+        "sellingPrice": { "type": "string", "maxLength": 30 },
+        "gstRatePercent": { "type": "string", "maxLength": 10 },
+        "stockQty": { "type": "string", "maxLength": 30 },
+        "avgCostPerUnit": { "type": "string", "maxLength": 30 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "isFeatured": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "sku", "name", "description", "category", "packSize", "unit", "hsnCode", "sellingPrice", "gstRatePercent", "stockQty", "avgCostPerUnit", "imageUrl", "isFeatured", "createdBy", "createdAt", "updatedAt"]
+    },
+    "RawMaterial": {
+      "title": "RawMaterial",
+      "description": "Raw material inventory with weighted-average unit cost and stock balance.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "code": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "stockQty": { "type": "string", "maxLength": 30 },
+        "avgCost": { "type": "string", "maxLength": 30 },
+        "totalValue": { "type": "string", "maxLength": 30 },
+        "reorderLevel": { "type": "string", "maxLength": 30 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "code", "name", "category", "unit", "stockQty", "avgCost", "totalValue", "reorderLevel", "createdBy", "createdAt", "updatedAt"]
+    },
+    "BomItem": {
+      "title": "BomItem",
+      "description": "Bill of Materials line linking a finished product batch to a raw material requirement.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rawMaterialId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rawMaterialName": { "type": "string", "maxLength": 120 },
+        "batchSize": { "type": "string", "maxLength": 30 },
+        "plannedQty": { "type": "string", "maxLength": 30 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "productId", "rawMaterialId", "rawMaterialName", "batchSize", "plannedQty", "unit", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "B2B and customer-portal customer account.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "customerType": { "type": "string", "enum": ["retailer", "distributor", "wholesaler", "direct"] },
+        "state": { "type": "string", "maxLength": 60 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "deliveryAddress": { "type": "string", "maxLength": 250 },
+        "outstandingBalance": { "type": "string", "maxLength": 30 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "customerUid", "name", "customerType", "state", "gstin", "phone", "deliveryAddress", "outstandingBalance", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Raw material vendor / mill account.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "state": { "type": "string", "maxLength": 60 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "name", "category", "state", "gstin", "phone", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Raw material purchase receipt updating weighted-average cost.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "purchaseNumber": { "type": "string", "maxLength": 40 },
+        "rawMaterialId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rawMaterialName": { "type": "string", "maxLength": 120 },
+        "supplierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "quantity": { "type": "string", "maxLength": 30 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "unitCost": { "type": "string", "maxLength": 30 },
+        "totalCost": { "type": "string", "maxLength": 30 },
+        "previousAvgCost": { "type": "string", "maxLength": 30 },
+        "newAvgCost": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "purchaseNumber", "rawMaterialId", "rawMaterialName", "supplierId", "supplierName", "quantity", "unit", "unitCost", "totalCost", "previousAvgCost", "newAvgCost", "notes", "createdBy", "createdAt"]
+    },
+    "ProductionRun": {
+      "title": "ProductionRun",
+      "description": "Production batch run with planned vs actual consumption, yield variance, and costing.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "batchNumber": { "type": "string", "maxLength": 40 },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 120 },
+        "requirementId": { "type": "string", "maxLength": 128 },
+        "plannedQty": { "type": "string", "maxLength": 30 },
+        "goodQty": { "type": "string", "maxLength": 30 },
+        "damagedQty": { "type": "string", "maxLength": 30 },
+        "yieldVariancePct": { "type": "string", "maxLength": 20 },
+        "rawMaterialCost": { "type": "string", "maxLength": 30 },
+        "labourCost": { "type": "string", "maxLength": 30 },
+        "gasPowerCost": { "type": "string", "maxLength": 30 },
+        "totalCost": { "type": "string", "maxLength": 30 },
+        "costPerGoodPacket": { "type": "string", "maxLength": 30 },
+        "issues": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "batchNumber", "productId", "productName", "requirementId", "plannedQty", "goodQty", "damagedQty", "yieldVariancePct", "rawMaterialCost", "labourCost", "gasPowerCost", "totalCost", "costPerGoodPacket", "issues", "notes", "createdBy", "createdAt"]
+    },
+    "ProductionRequirement": {
+      "title": "ProductionRequirement",
+      "description": "Triggered production requirement when an order faces insufficient finished goods stock.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "reqNumber": { "type": "string", "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 120 },
+        "requestedQty": { "type": "string", "maxLength": 30 },
+        "availableQty": { "type": "string", "maxLength": 30 },
+        "shortageQty": { "type": "string", "maxLength": 30 },
+        "recommendedBatchQty": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["pending_admin", "approved_for_production", "completed", "cancelled"] },
+        "productionRunId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "reqNumber", "orderId", "orderNumber", "productId", "productName", "requestedQty", "availableQty", "shortageQty", "recommendedBatchQty", "status", "productionRunId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StockLedgerEntry": {
+      "title": "StockLedgerEntry",
+      "description": "Immutable append-only stock movement ledger for raw materials and finished goods.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "itemType": { "type": "string", "enum": ["raw_material", "finished_good"] },
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "movementType": { "type": "string", "enum": ["opening", "purchase", "production_issue", "production_output", "dispatch", "adjustment"] },
+        "qtyChange": { "type": "string", "maxLength": 30 },
+        "balanceAfter": { "type": "string", "maxLength": 30 },
+        "unitCost": { "type": "string", "maxLength": 30 },
+        "totalValueChange": { "type": "string", "maxLength": 30 },
+        "referenceType": { "type": "string", "maxLength": 40 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "itemType", "itemId", "itemName", "unit", "movementType", "qtyChange", "balanceAfter", "unitCost", "totalValueChange", "referenceType", "referenceId", "notes", "createdBy", "createdAt"]
+    },
+    "SalesOrder": {
+      "title": "SalesOrder",
+      "description": "Unified sales order from Salesman manual entry or Customer Portal checkout.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "orderSource": { "type": "string", "enum": ["salesman_entry", "customer_portal"] },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerState": { "type": "string", "maxLength": 60 },
+        "deliveryAddress": { "type": "string", "maxLength": 250 },
+        "salesmanName": { "type": "string", "maxLength": 100 },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 120 },
+        "quantity": { "type": "string", "maxLength": 30 },
+        "unitPrice": { "type": "string", "maxLength": 30 },
+        "gstRatePercent": { "type": "string", "maxLength": 10 },
+        "lineItems": { "type": "array" },
+        "taxableAmount": { "type": "string", "maxLength": 30 },
+        "cgstAmount": { "type": "string", "maxLength": 30 },
+        "sgstAmount": { "type": "string", "maxLength": 30 },
+        "igstAmount": { "type": "string", "maxLength": 30 },
+        "totalAmount": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["pending_approval", "approved", "dispatched", "insufficient_stock", "rejected"] },
+        "shortageQty": { "type": "string", "maxLength": 30 },
+        "invoiceId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "orderNumber", "orderSource", "customerUid", "customerId", "customerName", "customerState", "deliveryAddress", "salesmanName", "productId", "productName", "quantity", "unitPrice", "gstRatePercent", "lineItems", "taxableAmount", "cgstAmount", "sgstAmount", "igstAmount", "totalAmount", "status", "shortageQty", "invoiceId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "GST tax invoice generated for approved/dispatched sales orders.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerState": { "type": "string", "maxLength": 60 },
+        "customerGstin": { "type": "string", "maxLength": 20 },
+        "supplyType": { "type": "string", "enum": ["intra_state", "inter_state"] },
+        "productName": { "type": "string", "maxLength": 120 },
+        "hsnCode": { "type": "string", "maxLength": 20 },
+        "quantity": { "type": "string", "maxLength": 30 },
+        "unitPrice": { "type": "string", "maxLength": 30 },
+        "gstRatePercent": { "type": "string", "maxLength": 10 },
+        "lineItems": { "type": "array" },
+        "taxableAmount": { "type": "string", "maxLength": 30 },
+        "cgstAmount": { "type": "string", "maxLength": 30 },
+        "sgstAmount": { "type": "string", "maxLength": 30 },
+        "igstAmount": { "type": "string", "maxLength": 30 },
+        "totalAmount": { "type": "string", "maxLength": 30 },
+        "paidAmount": { "type": "string", "maxLength": 30 },
+        "outstandingAmount": { "type": "string", "maxLength": 30 },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "partial", "paid"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "invoiceNumber", "orderId", "orderNumber", "customerUid", "customerId", "customerName", "customerState", "customerGstin", "supplyType", "productName", "hsnCode", "quantity", "unitPrice", "gstRatePercent", "lineItems", "taxableAmount", "cgstAmount", "sgstAmount", "igstAmount", "totalAmount", "paidAmount", "outstandingAmount", "paymentStatus", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Customer payment receipt recorded against a GST invoice.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "receiptNumber": { "type": "string", "maxLength": 40 },
+        "invoiceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "string", "maxLength": 30 },
+        "paymentMode": { "type": "string", "enum": ["NEFT", "UPI", "Cheque", "Cash", "RTGS"] },
+        "referenceNo": { "type": "string", "maxLength": 60 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "receiptNumber", "invoiceId", "invoiceNumber", "customerUid", "customerId", "customerName", "amount", "paymentMode", "referenceNo", "createdBy", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Recipient-scoped role and customer workflow notification.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "recipientUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientRole": { "type": "string", "enum": ["owner", "admin", "salesman", "production", "auditor", "customer"] },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 300 },
+        "relatedEntityType": { "type": "string", "maxLength": 50 },
+        "relatedEntityId": { "type": "string", "maxLength": 128 },
+        "linkSection": { "type": "string", "maxLength": 60 },
+        "dedupeKey": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "recipientUid", "recipientRole", "eventType", "title", "message", "relatedEntityType", "relatedEntityId", "linkSection", "dedupeKey", "read", "createdBy", "createdAt"]
+    },
+    "RoutingDirectory": {
+      "title": "RoutingDirectory",
+      "description": "Non-PII opaque UID lists per workspace role for notification routing.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "enum": ["factoryflow_main", "factoryflow_demo"] },
+        "ownerUids": { "type": "array" },
+        "adminUids": { "type": "array" },
+        "salesmanUids": { "type": "array" },
+        "productionUids": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerUids", "adminUids", "salesmanUids", "productionUids", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Team member role and display metadata."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated user PII (email)."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/EmployeeRecord" },
+      "description": "Employee HR and RBAC directory records."
+    },
+    "/customer_accounts/{uid}": {
+      "schema": { "$ref": "#/entities/CustomerAccount" },
+      "description": "Customer portal authenticated profiles."
+    },
+    "/company_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Company state, branding, and GSTIN configuration."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Finished snack products and stock balances."
+    },
+    "/raw_materials/{materialId}": {
+      "schema": { "$ref": "#/entities/RawMaterial" },
+      "description": "Raw material inventory and weighted-average costs."
+    },
+    "/bom_items/{bomId}": {
+      "schema": { "$ref": "#/entities/BomItem" },
+      "description": "Bill of Materials definitions."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer master records."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Supplier master records."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Raw material purchase receipts."
+    },
+    "/production_runs/{runId}": {
+      "schema": { "$ref": "#/entities/ProductionRun" },
+      "description": "Production batch runs with variance and costing."
+    },
+    "/production_requirements/{reqId}": {
+      "schema": { "$ref": "#/entities/ProductionRequirement" },
+      "description": "Production requirements triggered by insufficient finished goods stock."
+    },
+    "/stock_ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/StockLedgerEntry" },
+      "description": "Immutable stock movement ledger."
+    },
+    "/sales_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/SalesOrder" },
+      "description": "Customer sales orders and workflow status."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "GST invoices."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Customer payment receipts."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "User-scoped role and customer notifications."
+    },
+    "/routing_directory/{docId}": {
+      "schema": { "$ref": "#/entities/RoutingDirectory" },
+      "description": "Non-PII UID routing directory for notification delivery."
+    }
+  }
+}

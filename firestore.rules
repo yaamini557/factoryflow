@@ -1,0 +1,856 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Shared Hardened Primitives ─────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn() && request.auth.token.email == '25ad120@drngpit.ac.in';
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isEmployee() {
+      return isBootstrappedOwner() || (isSignedIn() && hasUserDoc() && userRole() in ['owner', 'admin', 'salesman', 'production', 'auditor']);
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner() || (isSignedIn() && hasUserDoc() && userRole() == 'owner');
+    }
+
+    function isOwnerOrAdmin() {
+      return isBootstrappedOwner() || (isSignedIn() && hasUserDoc() && userRole() in ['owner', 'admin']);
+    }
+
+    function isProductionOrAbove() {
+      return isBootstrappedOwner() || (isSignedIn() && hasUserDoc() && userRole() in ['owner', 'admin', 'production']);
+    }
+
+    function isSalesOrAbove() {
+      return isBootstrappedOwner() || (isSignedIn() && hasUserDoc() && userRole() in ['owner', 'admin', 'salesman']);
+    }
+
+    function isValidWorkspace(data) {
+      return data.workspaceId is string && data.workspaceId in ['factoryflow_main', 'factoryflow_demo'];
+    }
+
+    function isDemoData(data) {
+      return data.workspaceId is string && data.workspaceId == 'factoryflow_demo';
+    }
+
+    function isValidDecimalString(val) {
+      return val is string && val.size() >= 1 && val.size() <= 30 && val.matches('^-?[0-9]+(\\.[0-9]+)?$');
+    }
+
+    // ── Validation Blueprints ──────────────────────────────────────────────
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'active', 'workspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'active', 'workspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role is string && data.role in ['owner', 'admin', 'salesman', 'production', 'auditor']
+        && data.active is bool
+        && isValidWorkspace(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeRecord(data) {
+      return data.keys().hasAll(['workspaceId', 'employeeCode', 'uid', 'name', 'email', 'phone', 'department', 'designation', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'employeeCode', 'uid', 'name', 'email', 'phone', 'department', 'designation', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 30
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 30
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.designation is string && data.designation.size() >= 1 && data.designation.size() <= 80
+        && data.role is string && data.role in ['owner', 'admin', 'salesman', 'production', 'auditor']
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerAccount(data) {
+      return data.keys().hasAll(['workspaceId', 'uid', 'customerId', 'name', 'email', 'phone', 'state', 'gstin', 'deliveryAddress', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'uid', 'customerId', 'name', 'email', 'phone', 'state', 'gstin', 'deliveryAddress', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && isValidId(data.uid)
+        && isValidId(data.customerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 30
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 60
+        && data.gstin is string && data.gstin.size() >= 2 && data.gstin.size() <= 20
+        && data.deliveryAddress is string && data.deliveryAddress.size() >= 3 && data.deliveryAddress.size() <= 250
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll(['workspaceId', 'companyName', 'tagline', 'gstin', 'state', 'address', 'contactEmail', 'contactPhone', 'invoicePrefix', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'companyName', 'tagline', 'gstin', 'state', 'address', 'contactEmail', 'contactPhone', 'invoicePrefix', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 150
+        && data.tagline is string && data.tagline.size() <= 180
+        && data.gstin is string && data.gstin.size() >= 5 && data.gstin.size() <= 20
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 60
+        && data.address is string && data.address.size() >= 2 && data.address.size() <= 250
+        && data.contactEmail is string && data.contactEmail.size() <= 150
+        && data.contactPhone is string && data.contactPhone.size() <= 40
+        && data.invoicePrefix is string && data.invoicePrefix.size() >= 1 && data.invoicePrefix.size() <= 20
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['workspaceId', 'sku', 'name', 'description', 'category', 'packSize', 'unit', 'hsnCode', 'sellingPrice', 'gstRatePercent', 'stockQty', 'avgCostPerUnit', 'imageUrl', 'isFeatured', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'sku', 'name', 'description', 'category', 'packSize', 'unit', 'hsnCode', 'sellingPrice', 'gstRatePercent', 'stockQty', 'avgCostPerUnit', 'imageUrl', 'isFeatured', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 300
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.packSize is string && data.packSize.size() >= 1 && data.packSize.size() <= 30
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.hsnCode is string && data.hsnCode.size() >= 2 && data.hsnCode.size() <= 20
+        && isValidDecimalString(data.sellingPrice)
+        && isValidDecimalString(data.gstRatePercent)
+        && isValidDecimalString(data.stockQty)
+        && isValidDecimalString(data.avgCostPerUnit)
+        && data.imageUrl is string && data.imageUrl.size() <= 300
+        && data.isFeatured is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRawMaterial(data) {
+      return data.keys().hasAll(['workspaceId', 'code', 'name', 'category', 'unit', 'stockQty', 'avgCost', 'totalValue', 'reorderLevel', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'code', 'name', 'category', 'unit', 'stockQty', 'avgCost', 'totalValue', 'reorderLevel', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && isValidDecimalString(data.stockQty)
+        && isValidDecimalString(data.avgCost)
+        && isValidDecimalString(data.totalValue)
+        && isValidDecimalString(data.reorderLevel)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBomItem(data) {
+      return data.keys().hasAll(['workspaceId', 'productId', 'rawMaterialId', 'rawMaterialName', 'batchSize', 'plannedQty', 'unit', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'productId', 'rawMaterialId', 'rawMaterialName', 'batchSize', 'plannedQty', 'unit', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && isValidId(data.productId)
+        && isValidId(data.rawMaterialId)
+        && data.rawMaterialName is string && data.rawMaterialName.size() >= 1 && data.rawMaterialName.size() <= 120
+        && isValidDecimalString(data.batchSize)
+        && isValidDecimalString(data.plannedQty)
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['workspaceId', 'customerUid', 'name', 'customerType', 'state', 'gstin', 'phone', 'deliveryAddress', 'outstandingBalance', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'customerUid', 'name', 'customerType', 'state', 'gstin', 'phone', 'deliveryAddress', 'outstandingBalance', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.customerUid is string && data.customerUid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.customerType is string && data.customerType in ['retailer', 'distributor', 'wholesaler', 'direct']
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 60
+        && data.gstin is string && data.gstin.size() >= 2 && data.gstin.size() <= 20
+        && data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 30
+        && data.deliveryAddress is string && data.deliveryAddress.size() <= 250
+        && isValidDecimalString(data.outstandingBalance)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['workspaceId', 'name', 'category', 'state', 'gstin', 'phone', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'name', 'category', 'state', 'gstin', 'phone', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 60
+        && data.gstin is string && data.gstin.size() >= 2 && data.gstin.size() <= 20
+        && data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 30
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['workspaceId', 'purchaseNumber', 'rawMaterialId', 'rawMaterialName', 'supplierId', 'supplierName', 'quantity', 'unit', 'unitCost', 'totalCost', 'previousAvgCost', 'newAvgCost', 'notes', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['workspaceId', 'purchaseNumber', 'rawMaterialId', 'rawMaterialName', 'supplierId', 'supplierName', 'quantity', 'unit', 'unitCost', 'totalCost', 'previousAvgCost', 'newAvgCost', 'notes', 'createdBy', 'createdAt'])
+        && isValidWorkspace(data)
+        && data.purchaseNumber is string && data.purchaseNumber.size() >= 1 && data.purchaseNumber.size() <= 40
+        && isValidId(data.rawMaterialId)
+        && data.rawMaterialName is string && data.rawMaterialName.size() >= 1 && data.rawMaterialName.size() <= 120
+        && isValidId(data.supplierId)
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120
+        && isValidDecimalString(data.quantity)
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && isValidDecimalString(data.unitCost)
+        && isValidDecimalString(data.totalCost)
+        && isValidDecimalString(data.previousAvgCost)
+        && isValidDecimalString(data.newAvgCost)
+        && data.notes is string && data.notes.size() <= 250
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProductionRun(data) {
+      return data.keys().hasAll(['workspaceId', 'batchNumber', 'productId', 'productName', 'requirementId', 'plannedQty', 'goodQty', 'damagedQty', 'yieldVariancePct', 'rawMaterialCost', 'labourCost', 'gasPowerCost', 'totalCost', 'costPerGoodPacket', 'issues', 'notes', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['workspaceId', 'batchNumber', 'productId', 'productName', 'requirementId', 'plannedQty', 'goodQty', 'damagedQty', 'yieldVariancePct', 'rawMaterialCost', 'labourCost', 'gasPowerCost', 'totalCost', 'costPerGoodPacket', 'issues', 'notes', 'createdBy', 'createdAt'])
+        && isValidWorkspace(data)
+        && data.batchNumber is string && data.batchNumber.size() >= 1 && data.batchNumber.size() <= 40
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.requirementId is string && data.requirementId.size() <= 128
+        && isValidDecimalString(data.plannedQty)
+        && isValidDecimalString(data.goodQty)
+        && isValidDecimalString(data.damagedQty)
+        && isValidDecimalString(data.yieldVariancePct)
+        && isValidDecimalString(data.rawMaterialCost)
+        && isValidDecimalString(data.labourCost)
+        && isValidDecimalString(data.gasPowerCost)
+        && isValidDecimalString(data.totalCost)
+        && isValidDecimalString(data.costPerGoodPacket)
+        && data.issues is list && data.issues.size() >= 1 && data.issues.size() <= 20 && data.issues[0] is map
+        && data.notes is string && data.notes.size() <= 250
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProductionRequirement(data) {
+      return data.keys().hasAll(['workspaceId', 'reqNumber', 'orderId', 'orderNumber', 'productId', 'productName', 'requestedQty', 'availableQty', 'shortageQty', 'recommendedBatchQty', 'status', 'productionRunId', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'reqNumber', 'orderId', 'orderNumber', 'productId', 'productName', 'requestedQty', 'availableQty', 'shortageQty', 'recommendedBatchQty', 'status', 'productionRunId', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.reqNumber is string && data.reqNumber.size() >= 1 && data.reqNumber.size() <= 40
+        && isValidId(data.orderId)
+        && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && isValidDecimalString(data.requestedQty)
+        && isValidDecimalString(data.availableQty)
+        && isValidDecimalString(data.shortageQty)
+        && isValidDecimalString(data.recommendedBatchQty)
+        && data.status is string && data.status in ['pending_admin', 'approved_for_production', 'completed', 'cancelled']
+        && data.productionRunId is string && data.productionRunId.size() <= 128
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockLedgerEntry(data) {
+      return data.keys().hasAll(['workspaceId', 'itemType', 'itemId', 'itemName', 'unit', 'movementType', 'qtyChange', 'balanceAfter', 'unitCost', 'totalValueChange', 'referenceType', 'referenceId', 'notes', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['workspaceId', 'itemType', 'itemId', 'itemName', 'unit', 'movementType', 'qtyChange', 'balanceAfter', 'unitCost', 'totalValueChange', 'referenceType', 'referenceId', 'notes', 'createdBy', 'createdAt'])
+        && isValidWorkspace(data)
+        && data.itemType is string && data.itemType in ['raw_material', 'finished_good']
+        && isValidId(data.itemId)
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.movementType is string && data.movementType in ['opening', 'purchase', 'production_issue', 'production_output', 'dispatch', 'adjustment']
+        && isValidDecimalString(data.qtyChange)
+        && isValidDecimalString(data.balanceAfter)
+        && isValidDecimalString(data.unitCost)
+        && isValidDecimalString(data.totalValueChange)
+        && data.referenceType is string && data.referenceType.size() >= 1 && data.referenceType.size() <= 40
+        && data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 128
+        && data.notes is string && data.notes.size() <= 250
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSalesOrder(data) {
+      return data.keys().hasAll(['workspaceId', 'orderNumber', 'orderSource', 'customerUid', 'customerId', 'customerName', 'customerState', 'deliveryAddress', 'salesmanName', 'productId', 'productName', 'quantity', 'unitPrice', 'gstRatePercent', 'lineItems', 'taxableAmount', 'cgstAmount', 'sgstAmount', 'igstAmount', 'totalAmount', 'status', 'shortageQty', 'invoiceId', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'orderNumber', 'orderSource', 'customerUid', 'customerId', 'customerName', 'customerState', 'deliveryAddress', 'salesmanName', 'productId', 'productName', 'quantity', 'unitPrice', 'gstRatePercent', 'lineItems', 'taxableAmount', 'cgstAmount', 'sgstAmount', 'igstAmount', 'totalAmount', 'status', 'shortageQty', 'invoiceId', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40
+        && data.orderSource is string && data.orderSource in ['salesman_entry', 'customer_portal']
+        && data.customerUid is string && data.customerUid.size() <= 128
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerState is string && data.customerState.size() >= 2 && data.customerState.size() <= 60
+        && data.deliveryAddress is string && data.deliveryAddress.size() <= 250
+        && data.salesmanName is string && data.salesmanName.size() >= 1 && data.salesmanName.size() <= 100
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && isValidDecimalString(data.quantity)
+        && isValidDecimalString(data.unitPrice)
+        && isValidDecimalString(data.gstRatePercent)
+        && data.lineItems is list && data.lineItems.size() >= 1 && data.lineItems.size() <= 20 && data.lineItems[0] is map
+        && isValidDecimalString(data.taxableAmount)
+        && isValidDecimalString(data.cgstAmount)
+        && isValidDecimalString(data.sgstAmount)
+        && isValidDecimalString(data.igstAmount)
+        && isValidDecimalString(data.totalAmount)
+        && data.status is string && data.status in ['pending_approval', 'approved', 'dispatched', 'insufficient_stock', 'rejected']
+        && isValidDecimalString(data.shortageQty)
+        && data.invoiceId is string && data.invoiceId.size() <= 128
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['workspaceId', 'invoiceNumber', 'orderId', 'orderNumber', 'customerUid', 'customerId', 'customerName', 'customerState', 'customerGstin', 'supplyType', 'productName', 'hsnCode', 'quantity', 'unitPrice', 'gstRatePercent', 'lineItems', 'taxableAmount', 'cgstAmount', 'sgstAmount', 'igstAmount', 'totalAmount', 'paidAmount', 'outstandingAmount', 'paymentStatus', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'invoiceNumber', 'orderId', 'orderNumber', 'customerUid', 'customerId', 'customerName', 'customerState', 'customerGstin', 'supplyType', 'productName', 'hsnCode', 'quantity', 'unitPrice', 'gstRatePercent', 'lineItems', 'taxableAmount', 'cgstAmount', 'sgstAmount', 'igstAmount', 'totalAmount', 'paidAmount', 'outstandingAmount', 'paymentStatus', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidWorkspace(data)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 40
+        && isValidId(data.orderId)
+        && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40
+        && data.customerUid is string && data.customerUid.size() <= 128
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerState is string && data.customerState.size() >= 2 && data.customerState.size() <= 60
+        && data.customerGstin is string && data.customerGstin.size() >= 2 && data.customerGstin.size() <= 20
+        && data.supplyType is string && data.supplyType in ['intra_state', 'inter_state']
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.hsnCode is string && data.hsnCode.size() >= 2 && data.hsnCode.size() <= 20
+        && isValidDecimalString(data.quantity)
+        && isValidDecimalString(data.unitPrice)
+        && isValidDecimalString(data.gstRatePercent)
+        && data.lineItems is list && data.lineItems.size() >= 1 && data.lineItems.size() <= 20 && data.lineItems[0] is map
+        && isValidDecimalString(data.taxableAmount)
+        && isValidDecimalString(data.cgstAmount)
+        && isValidDecimalString(data.sgstAmount)
+        && isValidDecimalString(data.igstAmount)
+        && isValidDecimalString(data.totalAmount)
+        && isValidDecimalString(data.paidAmount)
+        && isValidDecimalString(data.outstandingAmount)
+        && data.paymentStatus is string && data.paymentStatus in ['unpaid', 'partial', 'paid']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['workspaceId', 'receiptNumber', 'invoiceId', 'invoiceNumber', 'customerUid', 'customerId', 'customerName', 'amount', 'paymentMode', 'referenceNo', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['workspaceId', 'receiptNumber', 'invoiceId', 'invoiceNumber', 'customerUid', 'customerId', 'customerName', 'amount', 'paymentMode', 'referenceNo', 'createdBy', 'createdAt'])
+        && isValidWorkspace(data)
+        && data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 40
+        && isValidId(data.invoiceId)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 40
+        && data.customerUid is string && data.customerUid.size() <= 128
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && isValidDecimalString(data.amount)
+        && data.paymentMode is string && data.paymentMode in ['NEFT', 'UPI', 'Cheque', 'Cash', 'RTGS']
+        && data.referenceNo is string && data.referenceNo.size() >= 1 && data.referenceNo.size() <= 60
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['workspaceId', 'recipientUid', 'recipientRole', 'eventType', 'title', 'message', 'relatedEntityType', 'relatedEntityId', 'linkSection', 'dedupeKey', 'read', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['workspaceId', 'recipientUid', 'recipientRole', 'eventType', 'title', 'message', 'relatedEntityType', 'relatedEntityId', 'linkSection', 'dedupeKey', 'read', 'createdBy', 'createdAt'])
+        && isValidWorkspace(data)
+        && isValidId(data.recipientUid)
+        && data.recipientRole is string && data.recipientRole in ['owner', 'admin', 'salesman', 'production', 'auditor', 'customer']
+        && data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 60
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 300
+        && data.relatedEntityType is string && data.relatedEntityType.size() >= 1 && data.relatedEntityType.size() <= 50
+        && data.relatedEntityId is string && data.relatedEntityId.size() >= 1 && data.relatedEntityId.size() <= 128
+        && data.linkSection is string && data.linkSection.size() >= 1 && data.linkSection.size() <= 60
+        && data.dedupeKey is string && data.dedupeKey.size() >= 1 && data.dedupeKey.size() <= 128
+        && data.read is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    // ── Collection Rules ───────────────────────────────────────────────────
+
+    // Employee auth profiles (strictly live workspace; never writable by customers or self-promoted)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isOwnerOrAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isOwnerOrAdmin() || isDemoData(existing()));
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().workspaceId == 'factoryflow_main'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ((isBootstrappedOwner() && incoming().role == 'owner') || (!isBootstrappedOwner() && incoming().role == 'auditor'));
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwnerOrAdmin() && (request.auth.uid != userId || incoming().role == existing().role))
+          || (
+            request.auth.uid == userId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isOwner() && isValidId(userId) && request.auth.uid != userId;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (request.auth.uid == userId || isBootstrappedOwner());
+        allow list: if false;
+        allow create, update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(docId)
+          && request.auth.uid == userId
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    // Employee HR & role directory (Owner/Admin only in live; isolated demo in demo workspace)
+    match /employees/{employeeId} {
+      allow get: if isSignedIn() && isValidId(employeeId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && (isEmployee() || isDemoData(existing()) || existing().uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(employeeId)
+        && isValidEmployeeRecord(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isOwnerOrAdmin() || isDemoData(incoming()));
+      allow update: if isSignedIn()
+        && isValidId(employeeId)
+        && isValidEmployeeRecord(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwnerOrAdmin() && (incoming().uid != request.auth.uid || incoming().role == existing().role))
+          || isDemoData(incoming())
+        );
+      allow delete: if isSignedIn() && isValidId(employeeId) && (isOwner() || isDemoData(existing()));
+    }
+
+    // Customer portal accounts (strictly isolated to owning customer UID; never grants employee roles)
+    match /customer_accounts/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isOwnerOrAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isOwnerOrAdmin() || isDemoData(existing()));
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidCustomerAccount(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidCustomerAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().customerId == existing().customerId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && isValidId(uid) && isDemoData(existing());
+    }
+
+    // Public storefront branding & company settings (non-PII; editable only by Owner/Admin or demo)
+    match /company_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(settingId)
+        && isValidCompanySettings(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isOwnerOrAdmin() || isDemoData(incoming()));
+      allow update: if isSignedIn()
+        && isValidId(settingId)
+        && isValidCompanySettings(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwnerOrAdmin() || isDemoData(incoming()));
+      allow delete: if isSignedIn() && isValidId(settingId) && (isOwner() || isDemoData(existing()));
+    }
+
+    // Public product catalogue (read-only for storefront visitors/customers; write-gated to Production/Admin/Owner or demo)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()));
+      allow update: if isSignedIn()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwnerOrAdmin()
+          || isDemoData(incoming())
+          || (
+            isProductionOrAbove()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'name', 'description', 'category', 'packSize', 'unit', 'hsnCode', 'sellingPrice', 'gstRatePercent', 'stockQty', 'avgCostPerUnit', 'imageUrl', 'isFeatured', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(productId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /raw_materials/{materialId} {
+      allow get: if isSignedIn() && isValidId(materialId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(materialId)
+        && isValidRawMaterial(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()));
+      allow update: if isSignedIn()
+        && isValidId(materialId)
+        && isValidRawMaterial(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwnerOrAdmin()
+          || isDemoData(incoming())
+          || (
+            isProductionOrAbove()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'category', 'unit', 'stockQty', 'avgCost', 'totalValue', 'reorderLevel', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(materialId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /bom_items/{bomId} {
+      allow get: if isSignedIn() && isValidId(bomId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(bomId)
+        && isValidBomItem(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()))
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && existsAfter(/databases/$(database)/documents/raw_materials/$(incoming().rawMaterialId));
+      allow update: if isSignedIn()
+        && isValidId(bomId)
+        && isValidBomItem(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()));
+      allow delete: if isSignedIn() && isValidId(bomId) && (isProductionOrAbove() || isDemoData(existing()));
+    }
+
+    match /customers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && (isEmployee() || isDemoData(existing()) || existing().customerUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().customerUid == request.auth.uid || isDemoData(existing()) || isEmployee() || existing().createdBy == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSalesOrAbove()
+          || isDemoData(incoming())
+          || (
+            incoming().customerUid == request.auth.uid
+            && incoming().customerType == 'direct'
+            && incoming().outstandingBalance == '0.00'
+          )
+        );
+      allow update: if isSignedIn()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwnerOrAdmin()
+          || isDemoData(incoming())
+          || (
+            isSalesOrAbove()
+            && incoming().customerUid == existing().customerUid
+            && incoming().outstandingBalance == existing().outstandingBalance
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'customerType', 'state', 'gstin', 'phone', 'deliveryAddress', 'updatedAt'])
+          )
+          || (
+            existing().customerUid == request.auth.uid
+            && incoming().customerUid == existing().customerUid
+            && incoming().outstandingBalance == existing().outstandingBalance
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'state', 'gstin', 'deliveryAddress', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(customerId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /suppliers/{supplierId} {
+      allow get: if isSignedIn() && isValidId(supplierId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()));
+      allow update: if isSignedIn()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()));
+      allow delete: if isSignedIn() && isValidId(supplierId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /purchases/{purchaseId} {
+      allow get: if isSignedIn() && isValidId(purchaseId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(purchaseId)
+        && isValidPurchase(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()))
+        && existsAfter(/databases/$(database)/documents/raw_materials/$(incoming().rawMaterialId))
+        && existsAfter(/databases/$(database)/documents/suppliers/$(incoming().supplierId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(purchaseId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /production_runs/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(runId)
+        && isValidProductionRun(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isProductionOrAbove() || isDemoData(incoming()))
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(runId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /production_requirements/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(reqId)
+        && isValidProductionRequirement(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSalesOrAbove()
+          || isOwnerOrAdmin()
+          || isDemoData(incoming())
+          || (incoming().status == 'pending_admin' && incoming().productionRunId == '')
+        );
+      allow update: if isSignedIn()
+        && isValidId(reqId)
+        && isValidProductionRequirement(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isProductionOrAbove() || isOwnerOrAdmin() || isDemoData(incoming()));
+      allow delete: if isSignedIn() && isValidId(reqId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /stock_ledger/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (isEmployee() || isDemoData(existing()));
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create: if isSignedIn()
+        && isValidId(entryId)
+        && isValidStockLedgerEntry(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isProductionOrAbove() || isOwnerOrAdmin() || isDemoData(incoming()));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(entryId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /sales_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (isEmployee() || isDemoData(existing()) || existing().customerUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().customerUid == request.auth.uid || isDemoData(existing()) || isEmployee() || existing().createdBy == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidSalesOrder(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().status in ['pending_approval', 'insufficient_stock']
+        && incoming().invoiceId == ''
+        && existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId))
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && (
+          (isSalesOrAbove() && incoming().orderSource == 'salesman_entry')
+          || (incoming().orderSource == 'customer_portal' && incoming().customerUid == request.auth.uid)
+          || isDemoData(incoming())
+        );
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidSalesOrder(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['dispatched', 'rejected'])
+        && (
+          isOwnerOrAdmin()
+          || isDemoData(incoming())
+          || (
+            isProductionOrAbove()
+            && existing().status == 'insufficient_stock'
+            && incoming().status == 'pending_approval'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'shortageQty', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(orderId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (isEmployee() || isDemoData(existing()) || existing().customerUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().customerUid == request.auth.uid || isDemoData(existing()) || isEmployee() || existing().createdBy == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isOwnerOrAdmin() || isDemoData(incoming()))
+        && existsAfter(/databases/$(database)/documents/sales_orders/$(incoming().orderId))
+        && existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId));
+      allow update: if isSignedIn()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwnerOrAdmin() || isDemoData(incoming()))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'outstandingAmount', 'paymentStatus', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(invoiceId) && (isOwner() || isDemoData(existing()));
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (isEmployee() || isDemoData(existing()) || existing().customerUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().customerUid == request.auth.uid || isDemoData(existing()) || isEmployee() || existing().createdBy == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isOwnerOrAdmin() || isDemoData(incoming()))
+        && existsAfter(/databases/$(database)/documents/invoices/$(incoming().invoiceId))
+        && existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(paymentId) && (isOwner() || isDemoData(existing()));
+    }
+
+    // Recipient-scoped private notifications
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && existing().recipientUid == request.auth.uid;
+      allow list: if isSignedIn() && existing().recipientUid == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          isEmployee()
+          || isDemoData(incoming())
+          || incoming().recipientUid == request.auth.uid
+          || (incoming().eventType == 'new_customer_order' && incoming().relatedEntityType == 'sales_order')
+        );
+      allow update: if isSignedIn()
+        && isValidId(notifId)
+        && existing().recipientUid == request.auth.uid
+        && isValidNotification(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isSignedIn() && isValidId(notifId) && (existing().recipientUid == request.auth.uid || isDemoData(existing()));
+    }
+
+    // Non-PII opaque UID lists for notification routing
+    match /routing_directory/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn() && isValidWorkspace(existing());
+      allow create, update: if isSignedIn()
+        && isValidId(docId)
+        && incoming().keys().hasAll(['workspaceId', 'ownerUids', 'adminUids', 'salesmanUids', 'productionUids', 'updatedAt'])
+        && incoming().keys().hasOnly(['workspaceId', 'ownerUids', 'adminUids', 'salesmanUids', 'productionUids', 'updatedAt'])
+        && isValidWorkspace(incoming())
+        && incoming().ownerUids is list && incoming().ownerUids.size() <= 10
+        && incoming().adminUids is list && incoming().adminUids.size() <= 10
+        && incoming().salesmanUids is list && incoming().salesmanUids.size() <= 20
+        && incoming().productionUids is list && incoming().productionUids.size() <= 20
+        && incoming().updatedAt == request.time
+        && (isOwnerOrAdmin() || isDemoData(incoming()));
+      allow delete: if isSignedIn() && isValidId(docId) && (isOwner() || isDemoData(existing()));
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FactoryFlow ERP",
+  "description": "Manufacturing ERP for South Indian snacks covering inventory ledger, BOM, production costing, GST invoicing, dispatch, payments, and audit reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
